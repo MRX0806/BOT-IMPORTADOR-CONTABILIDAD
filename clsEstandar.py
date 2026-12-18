@@ -3,6 +3,7 @@ import os
 import shutil
 import time
 import win32gui
+import win32con
 from pywinauto import Desktop
 from pywinauto.keyboard import send_keys
 from log import log
@@ -83,14 +84,30 @@ class clsEstandar:
 
     def fnMaximizarVentana(self, win):
         try:
-            if not win.is_maximized():
-                win.maximize()
+            # Obtenemos el wrapper desde el inicio para trabajar siempre con el mismo tipo de objeto
+            ventana = win.wrapper_object() if hasattr(win, "wrapper_object") else win
+            
+            if not ventana.is_maximized():
+                ventana.maximize()
                 time.sleep(0.5)
-            win.set_focus()
-            return win
-        except Exception as e:
-            log.warning(f"No se pudo maximizar la ventana: {e}")
-            return win
+                
+            ventana.set_focus()
+            return ventana
+
+        except Exception:
+            try:
+                ventana = win.wrapper_object() if hasattr(win, "wrapper_object") else win
+                hwnd = ventana.handle
+                
+                win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
+                time.sleep(0.5)
+                win32gui.ShowWindow(hwnd, win32con.SW_MAXIMIZE)
+                time.sleep(1)
+                
+                return ventana
+            except Exception as e:
+                log.error(f"No se pudo maximizar la ventana: {str(e)}")
+                return win
 
     # ###############################################################################################################
     # AGRUPACION DE DATOS
