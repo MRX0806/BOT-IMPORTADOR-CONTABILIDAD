@@ -1,5 +1,7 @@
 import re
 import time
+from datetime import datetime
+from datetime import timedelta
 from pywinauto import Desktop
 from pywinauto.keyboard import send_keys
 from clsCambioPeriodo import clsCambioPeriodo
@@ -9,6 +11,164 @@ class clsCompras(clsCambioPeriodo):
     def __init__(self):
         super().__init__()
 
+    ##################################################################################
+    #   VALIDANDO SALDO
+    ##################################################################################
+    def fnValidarSaldo(self, winADR, objOS):
+        try:
+            self.fnModuloCompras(winADR)
+            hoy = datetime.today()
+            wFechaDesde = (hoy.replace(day=1) - timedelta(days=1)).replace(day=1).strftime("%d/%m/%Y")
+            wFechaHasta = hoy.strftime("%d/%m/%Y")
+
+            winADR_uia, _ = self.fnValidarNisiraAbiertoCompras(wFechaDesde, wFechaHasta)
+            filtroAplicado = self.fnBuscarOrdenServicio(winADR_uia, objOS["OS"])
+            if not filtroAplicado:
+                log.info("No se pudo aplicar el filtro")
+                return False
+
+            ventanaAbierta = False
+            log.info(f"Abriendo orden de servicio {objOS['OS']}")
+            for intento in range(1, 4):
+                winADR_uia.type_keys("^~")
+                try:
+                    winOrden = winADR_uia.child_window(title="Edición de Orden de Servicios - edt_ordenservicios", control_type="Window").wrapper_object()
+                    if bool(winOrden.is_visible()) and winOrden.is_enabled():
+                        log.info("La ventana está visible y habilitada")
+                    winOrden.set_focus()
+                    ventanaAbierta = True
+                    break
+                except Exception:
+                    log.error(f"Intento {intento}/3 para abrir {objOS['OS']}")
+                finally:
+                    time.sleep(1)
+
+            if ventanaAbierta:
+                try:
+                    winOrden = self.fnMaximizarVentana(winOrden)
+                    log.info(f"Se abrió la ventana de orden de servicio {objOS['OS']}")
+                    log.info(f"Obteniendo los detalles de la fila {objOS['OS']}")
+                    objFilasDet = self.fnRetornarFilasDetalle(winOrden)
+                    pChrItem = objFilasDet[-1][0]
+                    time.sleep(5)
+
+                    controlEstado = self.fnObtenerEstadoDocumento(winOrden)
+                    if not controlEstado.is_visible() or not controlEstado.is_enabled():
+                        raise Exception("El campo Estado no está disponible.")
+
+                    r = controlEstado.rectangle()
+                    controlEstado.click_input(coords=(r.width() // 2, r.height() // 2))
+                    time.sleep(2)
+
+                    winSeguimiento = winADR_uia.child_window(title_re=r".*Seguimiento de la Orden de Servicio.*", control_type="Window")
+                    winSeguimiento.wait("exists visible enabled ready", timeout=50)
+                    winSeguimiento.set_focus()
+
+                    wSaldoNisira = float(self.fnRetornarSaldo(winSeguimiento, "Saldo") or 0)
+                    wMontoUsado = float(self.fnRetornarSaldo(winSeguimiento, "Total O/Serv.") or 0)
+                    wMontoImportar = float(objOS["total"] or 0)
+                    pMontoTotal = wSaldoNisira + wMontoUsado
+
+                    log.info(f"OS: {objOS['OS']} | Total: {pMontoTotal} | Usado: {wMontoUsado} | Saldo: {wSaldoNisira} | Importar: {wMontoImportar}")
+                    self.fnActualizarSaldoOS(objOS["OS"], pChrItem, pMontoTotal, wSaldoNisira, objOS["PLANTA"], objOS["CULTIVO"])
+
+                    log.info("Se esta asignando un monto de 20000 para pruebas de importación...")
+
+                    if wSaldoNisira >= wMontoImportar and wSaldoNisira >= float(objOS["SALDO_USUARIO"]):
+                        log.info(f"Saldo de la orden de servicio {objOS['OS']}: {wSaldoNisira} se puede seguir importando")
+                        return True
+                    else:
+                        pAsunto = "MONITOREO NISIRA - SALDO INSUFICIENTE"
+                        pMensaje = f"La Orden de Servicio {objOS['OS']} tiene un Saldo disponible {wSaldoNisira} y el Monto a importar {wMontoImportar}"
+                        pAccionRequerida = "Aumentar el saldo o crear otra Orden de Servicio"
+                        self.fnEnviarCorreoSkyros(pAsunto, pMensaje, pAccionRequerida)
+                        return False
+                except Exception as e:
+                    log.error(e)
+                    return False
+            else:
+                log.info("Ventana no esta abierta")
+                return False
+        except Exception as e:
+            log.error(e)
+            return False
+        finally:
+            log.info("Saldo consultado")
+            self.fnCerrarEdicionOrdenServicio()
+
+    def fnValidarSaldoFinal(self, winADR, objOS):
+        try:
+            self.fnModuloCompras(winADR)
+            hoy = datetime.today()
+            wFechaDesde = (hoy.replace(day=1) - timedelta(days=1)).replace(day=1).strftime("%d/%m/%Y")
+            wFechaHasta = hoy.strftime("%d/%m/%Y")
+
+            winADR_uia, _ = self.fnValidarNisiraAbiertoCompras(wFechaDesde, wFechaHasta)
+            filtroAplicado = self.fnBuscarOrdenServicio(winADR_uia, objOS["OS"])
+            if not filtroAplicado:
+                log.info("No se pudo aplicar el filtro")
+                return False
+
+            ventanaAbierta = False
+            log.info(f"Abriendo orden de servicio {objOS['OS']}")
+            for intento in range(1, 4):
+                winADR_uia.type_keys("^~")
+                try:
+                    winOrden = winADR_uia.child_window(title="Edición de Orden de Servicios - edt_ordenservicios", control_type="Window").wrapper_object()
+                    if bool(winOrden.is_visible()) and winOrden.is_enabled():
+                        log.info("La ventana está visible y habilitada")
+                    winOrden.set_focus()
+                    ventanaAbierta = True
+                    break
+                except Exception:
+                    log.error(f"Intento {intento}/3 para abrir {objOS['OS']}")
+                finally:
+                    time.sleep(1)
+
+            if ventanaAbierta:
+                try:
+                    winOrden = self.fnMaximizarVentana(winOrden)
+                    log.info(f"Se abrió la ventana de orden de servicio {objOS['OS']}")
+                    log.info(f"Obteniendo los detalles de la fila {objOS['OS']}")
+                    objFilasDet = self.fnRetornarFilasDetalle(winOrden)
+                    pChrItem = objFilasDet[-1][0]
+                    time.sleep(1)
+
+                    controlEstado = self.fnObtenerEstadoDocumento(winOrden)
+                    if not controlEstado.is_visible() or not controlEstado.is_enabled():
+                        raise Exception("El campo Estado no está disponible.")
+
+                    r = controlEstado.rectangle()
+                    controlEstado.click_input(coords=(r.width() // 2, r.height() // 2))
+                    time.sleep(2)
+
+                    winSeguimiento = winADR_uia.child_window(title_re=r".*Seguimiento de la Orden de Servicio.*", control_type="Window")
+                    winSeguimiento.wait("exists visible enabled ready", timeout=50)
+                    winSeguimiento.set_focus()
+
+                    wSaldoNisira = float(self.fnRetornarSaldo(winSeguimiento, "Saldo") or 0)
+                    wMontoUsado = float(self.fnRetornarSaldo(winSeguimiento, "Total O/Serv.") or 0)
+                    pMontoTotal = wSaldoNisira + wMontoUsado
+
+                    log.info(f"OS: {objOS['OS']} | Total: {pMontoTotal} | Usado: {wMontoUsado} | Saldo: {wSaldoNisira} ")
+                    self.fnActualizarSaldoOS(objOS["OS"], pChrItem, pMontoTotal, wSaldoNisira, objOS["PLANTA"], objOS["CULTIVO"])
+                    return True
+                except Exception as e:
+                    log.error(e)
+                    return False
+            else:
+                log.info("Ventana no esta abierta")
+                return False
+        except Exception as e:
+            log.error(e)
+            return False
+        finally:
+            log.info("Saldo consultado")
+            self.fnCerrarEdicionOrdenServicio()
+
+    ##################################################################################
+    #   HELPERS
+    ##################################################################################
     def fnPrepararOrdenServicio(self, winPackingUIA, pFechaDesde, pFechaHasta):
         winPackingUIA.wait("visible", timeout=10)
         winPackingUIA.set_focus()

@@ -12,6 +12,20 @@ class clsEstandar:
     def __init__(self):
         self.existe = True
 
+    def fnMoverArchivo( self, pNombreActual, carpeta='PROCESADOS' ):
+        wRutaOrigen = os.path.join(self.wRutafile, pNombreActual)
+        wRutaCarpetaDestino = os.path.join(self.wRutafile, carpeta)
+        os.makedirs(wRutaCarpetaDestino, exist_ok=True)
+        wRutaDestino = os.path.join(wRutaCarpetaDestino, pNombreActual)
+        shutil.move(wRutaOrigen, wRutaDestino)
+
+    def fnRenombrarArchivo( self, pNombreActual, pNombreNuevo ):
+        os.makedirs(self.wRutafile, exist_ok=True)
+        wRutaNombreActual = os.path.join(self.wRutafile, pNombreActual)
+        wRutaNombreDestino = os.path.join(self.wRutafile, pNombreNuevo)
+        os.rename( wRutaNombreActual, wRutaNombreDestino )
+    #fnRenombrarArchivo
+
     # ###############################################################################################################
     # CONTROLES GENERALES
     # ###############################################################################################################

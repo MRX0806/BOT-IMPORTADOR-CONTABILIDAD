@@ -447,7 +447,7 @@ class clsNisira(clsConfig):
             else:
                 log.warning("Ocurrio un error...")
 
-        if arrDocumentos:
+        if arrDocumentos['SOLICITUD']:
             self.fnActualizarEstadoImportador(2, arrDocumentos, "F")
             return True
         return False
