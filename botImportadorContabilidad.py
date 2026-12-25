@@ -110,5 +110,5 @@ def fnProcesoGeneralCuentasxPagar(oClase):
         log.info(f"Proceso finalizado. Total de registros procesados: {procesados}")
 
 if __name__ == "__main__":
-    fnValidandoRegistro( clsImportador() )
+    #fnValidandoRegistro( clsImportador() )
     fnProcesoGeneralCuentasxPagar(clsImportador())
